@@ -1,0 +1,217 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Symulator spotkań sprzedażowych</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;700&family=Inter:wght@400;600&display=swap">
+<style>
+/* VOICE work: a money tool for planning a sales campaign, newspaper-desk precision
+   IDEA an event ticket: the result is a stub with a perforated edge, figures stamped on it
+   PICTURE cumulative ticket sales over 17 weeks, median line + P10–P90 band against the 9000 and 4500 lines
+   COLOUR white ground, ink #0b0b10, signal green #00a862 band behind the main figures, mist #eafaf2; night #07130d
+   TYPE Space Grotesk 500/700 for titles and figures + Inter for text
+   LAYOUT title across the top; controls column left, green ticket + chart right; phone: title, result, chart, controls */
+:root{color-scheme:light dark;--bg:light-dark(#fff,#07130d);--ink:light-dark(#0b0b10,#e9f5ee);--mut:light-dark(#5a5f66,#9fb3a8);--g:#00a862;--gd:light-dark(#00804a,#3fd18f);--mist:light-dark(#eafaf2,#0e2419);--line:light-dark(#dfe5e1,#1f3a2c);--panel:light-dark(#fff,#0b1c14);--warn:light-dark(#b3261e,#ff8a80)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2,.num{font-family:"Space Grotesk",Inter,sans-serif;letter-spacing:-.02em}
+h1{font-size:clamp(30px,4.4vw,48px);line-height:1.05;margin:0 0 10px;text-wrap:balance;font-weight:700;max-width:22ch}
+h2{font-size:26px;line-height:1.15;margin:0 0 12px;font-weight:700;text-wrap:balance}
+p{margin:0 0 12px;max-width:68ch}
+.band{padding-block:clamp(24px,3.5vw,52px);padding-left:max(5vw,16px);padding-right:max(5vw,16px)}
+.wrap{max-width:1240px;margin:0 auto}
+.lede{color:var(--mut);font-size:17px}
+.grid{display:grid;grid-template-columns:320px minmax(0,1fr);gap:28px;align-items:start}
+.ctrl{background:var(--mist);border-radius:14px;padding:18px 18px 8px}
+.f{margin-bottom:14px}
+.f label{display:flex;justify-content:space-between;gap:8px;font-weight:600;font-size:15px}
+.f output{font-family:"Space Grotesk",sans-serif;white-space:nowrap;color:var(--gd)}
+.f small{display:block;color:var(--mut);font-size:13px;line-height:1.35}
+input[type=range]{width:100%;height:44px;accent-color:var(--g);margin:0;cursor:pointer}
+input[type=range]:focus-visible,button:focus-visible,select:focus-visible{outline:3px solid var(--g);outline-offset:2px}
+select{font:16px Inter,sans-serif;width:100%;min-height:44px;border:1px solid var(--line);border-radius:8px;background:var(--panel);color:var(--ink);padding:0 10px}
+.pre{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:16px}
+.pre button{flex:1 1 auto;min-height:44px;border:1px solid var(--line);background:var(--panel);color:var(--ink);border-radius:8px;font:600 14px Inter,sans-serif;cursor:pointer;padding:0 10px}
+.pre button[aria-pressed=true]{background:var(--g);border-color:var(--g);color:#fff}
+.ticket{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(0,1fr);background:var(--g);color:#fff;border-radius:14px;position:relative}
+.ticket>div{padding:18px 22px}
+.ticket .stub{border-left:3px dashed rgba(255,255,255,.55);position:relative}
+.ticket .stub::before,.ticket .stub::after{content:"";position:absolute;left:-13px;width:22px;height:22px;border-radius:50%;background:var(--bg)}
+.ticket .stub::before{top:-11px}.ticket .stub::after{bottom:-11px}
+.big{font-size:clamp(44px,7vw,76px);line-height:1;font-weight:700}
+.mid{font-size:clamp(30px,4.2vw,44px);line-height:1;font-weight:700}
+.tl{font-size:15px;opacity:.92;margin-top:4px}
+.facts{display:flex;flex-wrap:wrap;gap:6px 18px;margin-top:12px;font-size:14px}
+.facts b{font-family:"Space Grotesk",sans-serif;font-size:17px}
+.fig{position:relative;height:clamp(300px,34vw,420px);margin-top:18px}
+.fig>svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
+svg text{font:13px Inter,sans-serif;fill:var(--mut);paint-order:stroke;stroke:var(--bg);stroke-width:4px}
+.cap{display:flex;flex-wrap:wrap;gap:8px 20px;align-items:center;font-size:14px;color:var(--mut);margin-top:6px}
+.cap i{display:inline-block;width:22px;height:10px;border-radius:3px;vertical-align:middle;margin-right:6px}
+.odds{display:grid;grid-template-columns:repeat(auto-fit,minmax(14em,1fr));gap:12px;margin-top:16px}
+.odd{border:1px solid var(--line);border-radius:12px;padding:12px 14px}
+.odd .num{font-size:30px;font-weight:700;line-height:1.1}
+.odd span{color:var(--mut);font-size:14px}
+.bar{height:8px;background:var(--mist);border-radius:4px;margin-top:8px;overflow:hidden}.bar i{display:block;height:100%;background:var(--g)}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-variant-numeric:tabular-nums}
+th,td{padding:9px 10px;border-bottom:1px solid var(--line);text-align:right;white-space:nowrap}
+th{font-weight:600;font-size:14px;color:var(--mut)}
+th:first-child,td:first-child{text-align:left}
+tbody tr.on{background:var(--mist)}
+td.k{font-weight:700;font-family:"Space Grotesk",sans-serif}
+.two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:32px}
+ul{padding-left:20px;margin:0 0 12px}li{margin-bottom:6px;max-width:68ch}
+.note{font-size:13px;color:var(--mut)}
+.alt{background:var(--mist)}
+@media(max-width:900px){.grid{grid-template-columns:minmax(0,1fr)}.res{order:-1}.two{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:600px){.ticket{grid-template-columns:minmax(0,1fr)}.ticket .stub{border-left:0;border-top:3px dashed rgba(255,255,255,.55)}.ticket .stub::before{top:-12px;left:-11px}.ticket .stub::after{top:-12px;bottom:auto;left:auto;right:-11px}.fig{height:280px}table{font-size:13px}th,td{padding:6px 4px}}
+@media(prefers-reduced-motion:no-preference){#med{transition:d .3s}}
+</style>
+</head>
+<body>
+<header class="band"><div class="wrap">
+<h1>Ile spotkań, żeby sprzedać 9000 biletów w 4 miesiące</h1>
+<p class="lede">Przy realistycznych założeniach potrzeba ok. 50 spotkań po 40 zaproszonych osób tygodniowo dla 9000 biletów i ok. 25 dla połowy. Przesuń suwaki na swoje liczby, a wynik i symulacja przeliczą się od razu.</p>
+</div></header>
+
+<main class="band" style="padding-top:0"><div class="wrap grid">
+<aside class="ctrl" aria-label="Założenia">
+<div class="pre" role="group" aria-label="Scenariusz">
+<button id="p0" data-p="0">Pesymistyczny</button><button id="p1" data-p="1" aria-pressed="true">Realistyczny</button><button id="p2" data-p="2">Optymistyczny</button>
+</div>
+<div class="f"><label for="size">Zaproszonych na spotkanie <output id="o-size"></output></label><input type="range" id="size" min="5" max="150" step="5"><small>Ile osób zapraszasz na jedno spotkanie.</small></div>
+<div class="f"><label for="show">Frekwencja <output id="o-show"></output></label><input type="range" id="show" min="30" max="100" step="5"><small>Jaka część zaproszonych faktycznie przychodzi.</small></div>
+<div class="f"><label for="conv">Konwersja na spotkaniu <output id="o-conv"></output></label><input type="range" id="conv" min="2" max="50" step="1"><small>Odsetek obecnych, którzy kupują.</small></div>
+<div class="f"><label for="tpb">Biletów na kupującego <output id="o-tpb"></output></label><input type="range" id="tpb" min="1" max="4" step="0.1"><small>Kupuje też dla partnera, rodziny, znajomych.</small></div>
+<div class="f"><label for="ref">Efekt poleceń <output id="o-ref"></output></label><input type="range" id="ref" min="0" max="60" step="5"><small>Dodatkowa sprzedaż od osób, którym kupujący powiedzieli o wydarzeniu.</small></div>
+<div class="f"><label for="weeks">Czas kampanii <output id="o-weeks"></output></label><input type="range" id="weeks" min="8" max="26" step="1"><small>4 miesiące to ok. 17 tygodni.</small></div>
+<div class="f"><label for="ramp">Rozruch <output id="o-ramp"></output></label><input type="range" id="ramp" min="0" max="6" step="1"><small>Pierwsze tygodnie z rosnącą liczbą spotkań (25%, 50%, 75%…).</small></div>
+<div class="f"><label for="unc">Pewność co do konwersji</label><select id="unc"><option value="15">Mała: jeszcze nie testowaliśmy</option><option value="60">Średnia: mamy kilka spotkań za sobą</option><option value="250">Duża: znamy wynik z wielu spotkań</option></select></div>
+<div class="f"><label for="plan">Twój plan: spotkań tygodniowo <output id="o-plan"></output></label><input type="range" id="plan" min="1" max="200" step="1"><small>Docelowe tempo po rozruchu; z niego liczona jest symulacja.</small></div>
+</aside>
+
+<section class="res" aria-live="polite">
+<div class="ticket">
+<div><div class="tl">Cel 9000 biletów</div><div class="big num" id="r9"></div><div class="tl">spotkań tygodniowo</div>
+<div class="facts"><span><b id="r9t"></b> spotkań łącznie</span><span><b id="r9d"></b> dziennie (5 dni)</span><span><b id="r9a"></b> uczestników</span></div></div>
+<div class="stub"><div class="tl">Połowa: 4500 biletów</div><div class="mid num" id="r45"></div><div class="tl">spotkań tygodniowo</div>
+<div class="facts"><span><b id="r45t"></b> łącznie</span><span><b id="r45d"></b> dziennie</span></div></div>
+</div>
+<div class="fig"><svg id="ch" role="img" aria-label="Skumulowana sprzedaż biletów tydzień po tygodniu"></svg></div>
+<div class="cap"><span><i style="background:color-mix(in srgb,var(--g) 22%,transparent)"></i>80% symulacji mieści się w pasie</span><span><i style="background:var(--g);height:3px"></i>mediana dla Twojego planu</span><span id="tpmTxt"></span></div>
+<div class="odds">
+<div class="odd"><span>Szansa na 9000 przy Twoim planie</span><div class="num" id="pr9"></div><div class="bar"><i id="b9"></i></div><span id="h9"></span></div>
+<div class="odd"><span>Szansa na 4500 przy Twoim planie</span><div class="num" id="pr45"></div><div class="bar"><i id="b45"></i></div><span id="h45"></span></div>
+</div>
+</section>
+</div></main>
+
+<section class="band alt"><div class="wrap">
+<h2>Większe spotkania dają mniej terminów, ale każde musi zapełnić salę</h2>
+<p>Ta sama sprzedaż przy różnej wielkości spotkań, z obecnymi założeniami. Wiersz z Twoją wielkością jest podświetlony. „Dla 80% szans” uwzględnia niepewność konwersji.</p>
+<div class="scroll"><table id="mx"><thead><tr><th>Zaproszonych</th><th>9000: tydz.</th><th>9000: łącznie</th><th>9000: 80% szans</th><th>4500: tydz.</th><th>4500: łącznie</th><th>4500: 80% szans</th></tr></thead><tbody></tbody></table></div>
+</div></section>
+
+<section class="band"><div class="wrap two">
+<div>
+<h2>Jak liczy model</h2>
+<p>Biletów z jednego spotkania = zaproszeni × frekwencja × konwersja × biletów na kupującego × (1 + polecenia). Przy domyślnych wartościach to <b id="eq"></b> biletów ze spotkania.</p>
+<p>Liczba „spotkań tygodniowo” to tempo, które daje cel średnio (mniej więcej pół na pół). Symulacja losuje 2000 przebiegów kampanii: konwersja jest niepewna, frekwencja i zakupy wahają się w każdym tygodniu, a efekt poleceń zmienia się w zakresie ±50%.</p>
+<p class="note">Wartości domyślne to typowe zakresy dla sprzedaży biletów na ciepłych spotkaniach prezentacyjnych, nie Twoje dane. Po 2–3 tygodniach wpisz rzeczywistą konwersję i ustaw pewność na „średnią”.</p>
+</div>
+<div>
+<h2>Co z tego wynika</h2>
+<ul>
+<li>Najmocniejsze dźwignie to konwersja i liczba biletów na kupującego: podniesienie konwersji z 20% do 25% oszczędza co piąte spotkanie.</li>
+<li>Zacznij od 2–3 tygodni testu, zmierz konwersję i dopiero wtedy skaluj zespół. Nieznana konwersja to główne źródło ryzyka: przy małej pewności plan na 80% szans wymaga prawie dwa razy więcej spotkań niż plan „średni”.</li>
+<li>Rozruch kosztuje: każdy tydzień rozkręcania trzeba odrobić wyższym tempem później.</li>
+<li>Pakiety grupowe (np. 4 bilety w cenie 3) podnoszą liczbę biletów na kupującego i działają jak dodatkowe spotkania.</li>
+</ul>
+</div>
+</div></section>
+
+<script>
+{
+const P=[{size:30,show:70,conv:10,tpb:1.2,ref:0},{size:40,show:80,conv:20,tpb:1.5,ref:20},{size:40,show:85,conv:30,tpb:2,ref:30}];
+const $=id=>document.getElementById(id);
+const ids=['size','show','conv','tpb','ref','weeks','ramp','plan'];
+const nf=(x,d=0)=>x.toLocaleString('pl-PL',{maximumFractionDigits:d,minimumFractionDigits:d});
+let S={...P[1],weeks:17,ramp:3,plan:51,unc:15};
+try{const s=JSON.parse(localStorage.getItem('sim-bilety')||'null');if(s)S={...S,...s}}catch(e){}
+const fmt={size:v=>nf(v)+' os.',show:v=>v+'%',conv:v=>v+'%',tpb:v=>nf(v,1),ref:v=>'+'+v+'%',weeks:v=>v+' tyg.',ramp:v=>v?v+' tyg.':'brak',plan:v=>nf(v)};
+const tpm=s=>s.size*s.show/100*s.conv/100*s.tpb*(1+s.ref/100);
+const rampF=(s,w)=>w<s.ramp?(w+1)/(s.ramp+1):1;
+const effW=s=>{let e=0;for(let w=0;w<s.weeks;w++)e+=rampF(s,w);return e};
+const need=(s,t)=>Math.ceil(t/(tpm(s)*effW(s)));
+let seed=7;const rnd=()=>(seed=seed*16807%2147483647)/2147483647;
+const gauss=()=>{let u=rnd()||1e-9,v=rnd();return Math.sqrt(-2*Math.log(u))*Math.cos(6.283185*v)};
+const gam=k=>{if(k<1)return gam(k+1)*Math.pow(rnd(),1/k);const d=k-1/3,c=1/Math.sqrt(9*d);for(;;){let x=gauss(),v=(1+c*x)**3;if(v>0&&Math.log(rnd())<.5*x*x+d-d*v+d*Math.log(v))return d*v}};
+const beta=(a,b)=>{const x=gam(a);return x/(x+gam(b))};
+const nrm=(m,v)=>Math.max(0,m+Math.sqrt(Math.max(v,0))*gauss());
+function sim(s,M,N,keep){
+  seed=7;const W=s.weeks,out=[],paths=keep?Array.from({length:W},()=>[]):null;
+  const c0=s.conv/100,sh=s.show/100,k=+s.unc;
+  for(let i=0;i<N;i++){
+    const c=beta(k*c0,k*(1-c0)),r=1+s.ref/100*(.5+rnd());let cum=0;
+    for(let w=0;w<W;w++){
+      const n=M*rampF(s,w)*s.size,a=nrm(n*sh,n*sh*(1-sh)),cw=Math.min(.95,Math.max(0,c*(1+.12*gauss())));
+      const b=nrm(a*cw,a*cw*(1-cw)),t=b+nrm(b*(s.tpb-1),b*(s.tpb-1));
+      cum+=t*r;if(keep)paths[w].push(cum);
+    }
+    out.push(cum);
+  }
+  return{out,paths};
+}
+const prob=(o,t)=>o.filter(x=>x>=t).length/o.length;
+const q=(a,p)=>{const b=[...a].sort((x,y)=>x-y);return b[Math.min(b.length-1,Math.floor(p*b.length))]};
+function for80(s,t){let lo=1,hi=Math.max(4,need(s,t)*6);for(let i=0;i<12&&lo<hi;i++){const m=Math.floor((lo+hi)/2);prob(sim(s,m,500).out,t)>=.8?hi=m:lo=m+1}return lo}
+let chartData=null;
+const ch=$('ch');
+function draw(){
+  if(!chartData)return;const W=ch.clientWidth,H=ch.clientHeight,small=W<520;
+  const L=small?44:58,R=small?14:24,T=14,B=30,{med,lo,hi,weeks}=chartData;
+  const ymax=Math.max(10000,hi[hi.length-1]*1.05);const step=ymax>30000?10000:ymax>15000?5000:2000;
+  const x=w=>L+(W-L-R)*w/weeks,y=v=>T+(H-T-B)*(1-v/ymax);
+  let g='';for(let v=0;v<=ymax;v+=step)g+=`<line x1="${L}" x2="${W-R}" y1="${y(v)}" y2="${y(v)}" stroke="var(--line)"/><text x="${L-8}" y="${y(v)+4}" text-anchor="end">${small&&v?nf(v/1000)+' tys.':nf(v)}</text>`;
+  for(let w=0;w<=weeks;w+=small?4:2)g+=`<text x="${x(w)}" y="${H-8}" text-anchor="middle">${w?'tydz. '+w:'start'}</text>`;
+  const pts=a=>a.map((v,i)=>`${x(i+1)},${y(v)}`).join(' ');
+  const band=`${x(0)},${y(0)} ${pts(hi)} ${[...lo].reverse().map((v,i)=>`${x(lo.length-i)},${y(v)}`).join(' ')} ${x(0)},${y(0)}`;
+  const tgt=(v,lab)=>`<line x1="${L}" x2="${W-R}" y1="${y(v)}" y2="${y(v)}" stroke="var(--ink)" stroke-dasharray="${v>5000?'0':'5 4'}" stroke-width="1.5"/><text x="${L+8}" y="${y(v)-7}" style="fill:var(--ink);font-weight:600">${lab}</text>`;
+  const last=med[med.length-1];
+  ch.innerHTML=g+`<polygon points="${band}" fill="color-mix(in srgb,var(--g) 22%,transparent)"/>`+tgt(9000,'Cel 9000')+tgt(4500,'Połowa 4500')+
+   `<polyline id="med" points="${x(0)},${y(0)} ${pts(med)}" fill="none" stroke="var(--g)" stroke-width="3.5" stroke-linejoin="round"/><circle cx="${x(weeks)}" cy="${y(last)}" r="5" fill="var(--g)"/><text x="${x(weeks)-8}" y="${y(last)+(y(last)<T+30?22:-12)}" text-anchor="end" style="fill:var(--gd);font-weight:600">${nf(Math.round(last/10)*10)} biletów</text>`;
+}
+const ro=new ResizeObserver(draw);ro.observe(ch);
+function run(){
+  for(const k of ids){$(k).value=S[k];$('o-'+k).textContent=fmt[k](+S[k])}
+  $('unc').value=S.unc;
+  P.forEach((p,i)=>$('p'+i).setAttribute('aria-pressed',Object.keys(p).every(k=>+S[k]===p[k])));
+  const t=tpm(S),n9=need(S,9000),n45=need(S,4500),days=S.weeks*5,ew=effW(S);
+  $('r9').textContent=nf(n9);$('r9t').textContent=nf(Math.round(n9*ew));$('r9d').textContent=nf(Math.round(n9*ew/days*10)/10,1);
+  $('r9a').textContent=nf(Math.round(n9*ew*S.size*S.show/100));
+  $('r45').textContent=nf(n45);$('r45t').textContent=nf(Math.round(n45*ew));$('r45d').textContent=nf(Math.round(n45*ew/days*10)/10,1);
+  $('tpmTxt').textContent=`Średnio ${nf(t,1)} biletu z jednego spotkania`;$('eq').textContent=nf(t,1);
+  const r=sim(S,+S.plan,2000,true);
+  chartData={weeks:+S.weeks,med:r.paths.map(a=>q(a,.5)),lo:r.paths.map(a=>q(a,.1)),hi:r.paths.map(a=>q(a,.9))};draw();
+  const p9=prob(r.out,9000),p45=prob(r.out,4500),f9=for80(S,9000),f45=for80(S,4500);
+  $('pr9').textContent=Math.round(p9*100)+'%';$('b9').style.width=p9*100+'%';$('pr45').textContent=Math.round(p45*100)+'%';$('b45').style.width=p45*100+'%';
+  $('h9').textContent=`Na 80% szans: ${nf(f9)} spotkań/tydz.`;$('h45').textContent=`Na 80% szans: ${nf(f45)} spotkań/tydz.`;
+  const sizes=[...new Set([10,20,40,80,+S.size])].sort((a,b)=>a-b);
+  $('mx').tBodies[0].innerHTML=sizes.map(z=>{const s={...S,size:z},a=need(s,9000),b=need(s,4500);
+    return`<tr class="${z==S.size?'on':''}"><td class="k">${nf(z)} os.</td><td class="k">${nf(a)}</td><td>${nf(Math.round(a*ew))}</td><td>${nf(for80(s,9000))}</td><td class="k">${nf(b)}</td><td>${nf(Math.round(b*ew))}</td><td>${nf(for80(s,4500))}</td></tr>`}).join('');
+  try{localStorage.setItem('sim-bilety',JSON.stringify(S))}catch(e){}
+}
+let tm;const later=()=>{for(const k of ids)$('o-'+k).textContent=fmt[k](+$(k).value);clearTimeout(tm);tm=setTimeout(run,120)};
+for(const k of ids)$(k).addEventListener('input',()=>{S[k]=+$(k).value;later()});
+$('unc').addEventListener('change',()=>{S.unc=+$('unc').value;run()});
+document.querySelectorAll('.pre button').forEach(b=>b.addEventListener('click',()=>{const p=P[+b.dataset.p];S={...S,...p,plan:need({...S,...p},9000)};run()}));
+run();
+}
+</script>
+</body>
+</html>
